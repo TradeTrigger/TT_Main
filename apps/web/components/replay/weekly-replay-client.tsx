@@ -9,6 +9,10 @@ import { formatPct, formatScore } from "@/lib/format";
 import { Badge } from "@/components/shared/badge";
 import { Card } from "@/components/shared/card";
 
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+const REPLAY_TIMEOUT_MS = 90000;
+
 function outcomeVariant(label: string): "ok" | "warn" | "danger" {
   if (label === "강한 반응" || label === "양호") {
     return "ok";
@@ -30,18 +34,15 @@ export function WeeklyReplayClient() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 30000);
+    const timeoutId = window.setTimeout(() => controller.abort(), REPLAY_TIMEOUT_MS);
 
     async function load() {
       try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1"}/replay/weekly`,
-          {
-            cache: "no-store",
-            headers: { "Content-Type": "application/json" },
-            signal: controller.signal
-          }
-        );
+        const response = await fetch(`${API_BASE_URL}/replay/weekly`, {
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal
+        });
 
         if (!response.ok) {
           throw new Error(`API request failed: ${response.status} ${response.statusText}`);
@@ -50,7 +51,7 @@ export function WeeklyReplayClient() {
         const payload = await response.json();
         const parsed = WeeklyReplayPayloadSchema.parse(payload);
         startTransition(() => {
-          setData(parsed as WeeklyReplayPayload);
+          setData(parsed);
           setError(null);
         });
       } catch (caughtError) {

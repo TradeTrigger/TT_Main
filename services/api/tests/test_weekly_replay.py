@@ -12,5 +12,5 @@ def test_compute_stock_move_uses_previous_close_as_base() -> None:
 def test_classify_theme_outcome_has_clear_bands() -> None:
     assert classify_theme_outcome(3.2) == "강한 적중"
     assert classify_theme_outcome(1.4) == "양호"
-    assert classify_theme_outcome(0.2) == "혼조"
+    assert classify_theme_outcome(0.2) == "보통"
     assert classify_theme_outcome(-1.8) == "부진"

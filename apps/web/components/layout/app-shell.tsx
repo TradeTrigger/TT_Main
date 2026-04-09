@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Activity, Database, Gauge, LayoutGrid, ShieldAlert, Sparkles } from "lucide-react";
 import { cn } from "@/components/shared/cn";
+import { RoutePrefetch } from "@/components/layout/route-prefetch";
 
 const navItems = [
   { href: "/dashboard", label: "대시보드", icon: LayoutGrid },
@@ -14,6 +15,7 @@ const navItems = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="page-shell">
+      <RoutePrefetch />
       <div className="mx-auto grid min-h-[calc(100vh-28px)] max-w-[1480px] gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="glass gold-shadow flex flex-col justify-between rounded-[24px] border border-[color:var(--border)] px-5 py-5">
           <div className="space-y-8">
@@ -44,6 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch
                     className={cn(
                       "ui-pill flex items-center gap-3 px-4 py-3 text-[14px] font-medium transition",
                       "bg-[rgba(255,255,255,0.02)] text-[color:var(--text-muted)] hover:bg-[rgba(255,255,255,0.06)] hover:text-white"

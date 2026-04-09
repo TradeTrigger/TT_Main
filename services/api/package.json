@@ -1,0 +1,10 @@
+{
+  "name": "finance-helper-api",
+  "private": true,
+  "scripts": {
+    "dev": ".\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000",
+    "lint": ".\\.venv\\Scripts\\python.exe -m ruff check app tests && .\\.venv\\Scripts\\python.exe -m mypy app",
+    "test": ".\\.venv\\Scripts\\python.exe -m pytest",
+    "worker": ".\\.venv\\Scripts\\python.exe -m arq app.workers.tasks.WorkerSettings"
+  }
+}

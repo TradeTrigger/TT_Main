@@ -1,0 +1,19 @@
+{
+  "name": "finance-helper",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @finance-helper/web --filter finance-helper-api run dev",
+    "dev:web": "pnpm --filter @finance-helper/web dev",
+    "dev:api": "pnpm --filter finance-helper-api dev",
+    "dev:worker": "pnpm --filter finance-helper-api worker",
+    "app:all": "concurrently -n web,api,worker -c green,blue,magenta \"pnpm dev:web\" \"pnpm dev:api\" \"pnpm dev:worker\"",
+    "build": "pnpm --filter @finance-helper/contracts build && pnpm --filter @finance-helper/web build",
+    "lint": "pnpm --filter @finance-helper/contracts lint && pnpm --filter @finance-helper/web lint && pnpm --filter finance-helper-api lint",
+    "test": "pnpm --filter @finance-helper/contracts test && pnpm --filter @finance-helper/web test && pnpm --filter finance-helper-api test",
+    "format": "pnpm --filter @finance-helper/web format"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

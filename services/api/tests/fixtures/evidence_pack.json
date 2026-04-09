@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-04-09T21:30:00Z",
+  "clusters": [
+    {
+      "category": "ai_semiconductor",
+      "title": "NVIDIA raises AI infrastructure commentary",
+      "market_confirmation_score": 0.71
+    }
+  ],
+  "macro_assets": {
+    "dxy": 0.4,
+    "us10y": -0.1,
+    "wti": 1.2
+  }
+}

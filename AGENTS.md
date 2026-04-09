@@ -1,0 +1,30 @@
+Project rules:
+
+- This project is a personal event-driven cross-market research platform.
+- Optimize for reliability and auditability over flashy UI.
+- Never introduce look-ahead bias in backtests or replay.
+- Never let production prompts self-modify automatically.
+- All prompt/model/routing changes must be evaluated on rolling out-of-sample data before approval.
+- Keep model routing configurable by role.
+- Prefer deterministic parsing and scoring before model-based reasoning.
+- Use models for ambiguity resolution, synthesis, debate, and ranking explanation.
+- Every prediction artifact must be stored with:
+  - prompt version
+  - model role/version
+  - evidence pack hash
+  - timestamps
+  - final outputs
+  - evaluation outcomes
+- Separate clearly:
+  - raw data
+  - normalized events
+  - agent outputs
+  - judged outputs
+  - evaluation results
+  - promoted configurations
+- UI must show uncertainty, not hide it.
+- Leader-stock prediction must include invalidation conditions.
+- Use clean modular architecture.
+- Add tests for any core scoring or evaluation logic.
+- Prefer explicit schemas and structured outputs for all LLM calls.
+- For frontend work, preserve the warm amber design language documented in `DESIGN.md`.

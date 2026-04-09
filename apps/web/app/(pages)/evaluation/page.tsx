@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import { Card, CardHeader } from "@/components/shared/card";
 import { Badge } from "@/components/shared/badge";
+import { PageErrorState } from "@/components/shared/page-error-state";
 import { formatPct, formatScore } from "@/lib/format";
 
 export default async function EvaluationPage() {
@@ -12,8 +13,8 @@ export default async function EvaluationPage() {
         <Card>
           <CardHeader
             eyebrow="Evaluation Center"
-            title="롤링 OOS 성과와 프롬프트 리더보드"
-            description="테마 적중률, 주도주 적중률, 오탐 비율, 갭 페이드 실패율을 추적하고 현재 기준 설정을 비교합니다."
+            title="로직 OOS 성과와 프롬프트 리더보드"
+            description="테마 적중률, 주도주 적중률, 오탐 비율, 갭 페이드 실패율을 추적하고 현재 설정을 비교합니다."
           />
           <div className="metric-grid">
             <Card className="rounded-[18px] bg-[color:var(--bg-deep)] p-4">
@@ -29,7 +30,7 @@ export default async function EvaluationPage() {
               <p className="mt-3 text-[24px] font-bold">{formatPct(data.rollingMetrics.falsePositiveRate * 100)}</p>
             </Card>
             <Card className="rounded-[18px] bg-[color:var(--bg-deep)] p-4">
-              <p className="text-[14px] font-semibold">갭 페이드 실패</p>
+              <p className="text-[14px] font-semibold">갭 페이드 실패율</p>
               <p className="mt-3 text-[24px] font-bold">{formatPct(data.rollingMetrics.gapFadeMissRate * 100)}</p>
             </Card>
           </div>
@@ -37,7 +38,7 @@ export default async function EvaluationPage() {
 
         <div className="grid gap-6 xl:grid-cols-2">
           <Card>
-            <CardHeader eyebrow="Prompt Leaderboard" title="프롬프트 / 워크플로우 버전" />
+            <CardHeader eyebrow="Prompt Leaderboard" title="프롬프트 / 워크플로 버전" />
             <div className="space-y-3">
               {data.promptLeaderboard.map((item) => (
                 <div
@@ -94,19 +95,12 @@ export default async function EvaluationPage() {
     const message = error instanceof Error ? error.message : "알 수 없는 오류";
 
     return (
-      <div className="space-y-6">
-        <Card>
-          <CardHeader
-            eyebrow="Evaluation Center"
-            title="평가 센터를 불러오지 못했습니다"
-            description="평가 요약 데이터를 요청하는 중 오류가 발생했습니다. API 서버와 DB 연결 상태를 확인해 주세요."
-          />
-          <div className="rounded-[20px] border border-dashed border-[color:var(--border)] bg-[color:var(--bg-muted)] px-5 py-5 text-[14px] text-[color:var(--text-muted)]">
-            <p className="font-semibold text-white">오류 메시지</p>
-            <p className="keep-korean mt-2 leading-6">{message}</p>
-          </div>
-        </Card>
-      </div>
+      <PageErrorState
+        eyebrow="Evaluation Center"
+        title="평가 센터를 불러오지 못했습니다"
+        description="평가 요약 데이터 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요."
+        message={message}
+      />
     );
   }
 }

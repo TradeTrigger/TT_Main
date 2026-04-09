@@ -28,15 +28,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <div className="space-y-3">
                 <p className="section-eyebrow">Personal Research OS</p>
-                <h1 className="display-title text-[30px] md:text-[34px]">
+                <h1 className="display-title keep-korean text-[30px] md:text-[34px]">
                   미국 이벤트에서
                   <br />
                   내일 한국장 힌트를 찾습니다
                 </h1>
               </div>
               <p className="keep-korean text-[13px] leading-6 text-[color:var(--text-muted)] md:text-sm">
-                미국 정책, 기업, 매크로 이벤트를 수집하고 실제 시장 반응으로 검증한 뒤
-                한국 시장의 다음 영업일 테마와 주도주 후보를 압축합니다.
+                미국 정책, 기업, 매크로 이벤트를 수집하고 실제 시장 반응으로 검증한 뒤 한국 시장의 다음 영업일 테마와
+                주도주 후보를 빠르게 점검합니다.
               </p>
             </div>
             <nav className="space-y-2">
@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <p className="keep-korean mt-3 text-[13px] leading-6 text-[rgba(255,255,255,0.7)]">
-              프리마켓, 장중, 마감 후 점검 흐름을 하나의 작업 체인으로 연결합니다.
+              프리마켓, 장중, 마감 후 흐름을 하나의 작업 체인으로 연결합니다.
             </p>
           </div>
         </aside>

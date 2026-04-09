@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.db.session import SessionLocal
 from app.models.entities import (
+    AgentRun,
     EventCluster,
     IngestedDocument,
     JobRun,
@@ -21,6 +22,7 @@ from app.models.entities import (
     ThemePrediction,
     ThemeMap,
 )
+from app.services.agents.openai_client import AgentOrchestrator, AgentResult
 from app.services.events.scoring import (
     classify_event,
     cluster_key,
@@ -143,6 +145,7 @@ async def _run_analysis_core(as_of_iso: str | None = None) -> dict[str, int]:
     as_of = datetime.fromisoformat(as_of_iso) if as_of_iso else datetime.now(UTC)
     reaction_engine = YahooMarketReactionEngine()
     translation_engine = KoreaTranslationEngine()
+    agent_orchestrator = AgentOrchestrator(settings)
     created_clusters = 0
 
     async with SessionLocal() as session:
@@ -234,6 +237,8 @@ async def _run_analysis_core(as_of_iso: str | None = None) -> dict[str, int]:
                 )
             )
 
+        await session.flush()
+
         merged_themes = merge_ranked_themes(translated_themes)
         prompt_version = await session.scalar(
             select(PromptVersion.version).order_by(PromptVersion.created_at.desc()).limit(1)
@@ -251,6 +256,13 @@ async def _run_analysis_core(as_of_iso: str | None = None) -> dict[str, int]:
         )
         session.add(prediction_run)
         await session.flush()
+
+        cluster_agent_results = await _run_cluster_agent_rounds(
+            orchestrator=agent_orchestrator,
+            clusters=clusters,
+            session=session,
+            prediction_run_id=prediction_run.id,
+        )
 
         for theme in merged_themes:
             theme_row = ThemePrediction(
@@ -306,7 +318,8 @@ async def _run_analysis_core(as_of_iso: str | None = None) -> dict[str, int]:
                     "second_tier": [stock.ticker for stock in theme.second_tier],
                 }
                 for theme in merged_themes
-            ]
+            ],
+            "agentCommentaryCount": len(cluster_agent_results),
         }
 
         await session.commit()
@@ -325,6 +338,117 @@ def _build_evidence_pack_hash(clusters: list[EventCluster]) -> str:
         for cluster in clusters
     ]
     encoded = json.dumps(payload, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+async def _run_cluster_agent_rounds(
+    orchestrator: AgentOrchestrator,
+    clusters: list[EventCluster],
+    session,
+    prediction_run_id,
+) -> list[AgentRun]:
+    saved_runs: list[AgentRun] = []
+    selected_clusters = clusters
+
+    for cluster in selected_clusters:
+        measured_reactions = (
+            await session.execute(select(MarketReaction).where(MarketReaction.cluster_id == cluster.id))
+        ).scalars().all()
+        evidence_pack = {
+            "cluster_id": str(cluster.id),
+            "cluster_key": cluster.cluster_key,
+            "title": cluster.title,
+            "category": cluster.category,
+            "summary": cluster.summary,
+            "scores": {
+                "novelty": cluster.novelty_score,
+                "directness": cluster.directness_score,
+                "surprise": cluster.surprise_score,
+                "persistence": cluster.persistence_score,
+                "market_confirmation": cluster.market_confirmation_score,
+            },
+            "reactions": [
+                {
+                    "symbol": reaction.symbol,
+                    "asset_class": reaction.asset_class,
+                    "window": reaction.window_label,
+                    "move_pct": reaction.move_pct,
+                }
+                for reaction in measured_reactions
+            ],
+        }
+
+        role_results: list[AgentResult] = []
+        for role in (
+            "macro_analyst",
+            "sector_analyst",
+            "microstructure_analyst",
+            "skeptic_analyst",
+            "korea_translator",
+        ):
+            result = await orchestrator.run_role(role=role, evidence_pack=evidence_pack, background=False)
+            role_results.append(result)
+            saved_runs.append(
+                AgentRun(
+                    prediction_run_id=prediction_run_id,
+                    role=role,
+                    model=result.model,
+                    input_hash=result.content.get("input_hash") or _agent_input_hash(role, evidence_pack),
+                    output_json={
+                        **result.content,
+                        "cluster_id": str(cluster.id),
+                        "cluster_key": cluster.cluster_key,
+                        "category": cluster.category,
+                        "title": cluster.title,
+                    },
+                    cost_usd=result.cost_usd,
+                    latency_ms=result.latency_ms,
+                    cached_input_tokens=result.cached_input_tokens,
+                )
+            )
+
+        judge_evidence = {
+            **evidence_pack,
+            "agent_views": [
+                {
+                    "role": result.role,
+                    "thesis": result.content.get("thesis", ""),
+                    "confidence": result.content.get("confidence", 0.4),
+                }
+                for result in role_results
+            ],
+        }
+        judge_result = await orchestrator.run_role(
+            role="final_judge",
+            evidence_pack=judge_evidence,
+            background=False,
+        )
+        saved_runs.append(
+            AgentRun(
+                prediction_run_id=prediction_run_id,
+                role="final_judge",
+                model=judge_result.model,
+                input_hash=judge_result.content.get("input_hash") or _agent_input_hash("final_judge", judge_evidence),
+                output_json={
+                    **judge_result.content,
+                    "cluster_id": str(cluster.id),
+                    "cluster_key": cluster.cluster_key,
+                    "category": cluster.category,
+                    "title": cluster.title,
+                },
+                cost_usd=judge_result.cost_usd,
+                latency_ms=judge_result.latency_ms,
+                cached_input_tokens=judge_result.cached_input_tokens,
+            )
+        )
+
+    session.add_all(saved_runs)
+    await session.flush()
+    return saved_runs
+
+
+def _agent_input_hash(role: str, evidence_pack: dict) -> str:
+    encoded = json.dumps({"role": role, "evidence_pack": evidence_pack}, sort_keys=True).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 

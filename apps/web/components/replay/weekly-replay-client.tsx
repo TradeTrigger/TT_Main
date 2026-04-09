@@ -101,6 +101,10 @@ export function WeeklyReplayClient() {
     );
   }
 
+  const orderedDays = [...data.days].sort((left, right) =>
+    right.marketDateLabel.localeCompare(left.marketDateLabel)
+  );
+
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-3">
@@ -132,7 +136,7 @@ export function WeeklyReplayClient() {
       </div>
 
       <div className="space-y-5">
-        {data.days.map((day) => (
+        {orderedDays.map((day) => (
           <Card key={day.marketDateLabel}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>

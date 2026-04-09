@@ -96,6 +96,14 @@ def classify_theme_outcome(avg_leader_close_return_pct: float) -> str:
     return "부진"
 
 
+def sort_day_items_latest_first(day_items: list[dict[str, object]]) -> list[dict[str, object]]:
+    return sorted(
+        day_items,
+        key=lambda item: str(item["marketDateLabel"]),
+        reverse=True,
+    )
+
+
 class WeeklyReplayService:
     def __init__(self) -> None:
         self.reaction_engine = YahooMarketReactionEngine()
@@ -199,11 +207,12 @@ class WeeklyReplayService:
                 }
             )
 
+        ordered_day_items = sort_day_items_latest_first(day_items)
         result = {
             "windowLabel": f"최근 {len(day_items)}거래일",
             "promptVersion": prompt_version,
-            "aggregate": self._aggregate(day_items),
-            "days": day_items,
+            "aggregate": self._aggregate(ordered_day_items),
+            "days": ordered_day_items,
         }
         _WEEKLY_REPLAY_CACHE[cache_key] = (now, result)
         return result

@@ -33,30 +33,30 @@ const jobConfig: Record<
   refresh: {
     path: "/jobs/refresh",
     label: "수집 후 분석 실행",
-    description: "원문 수집부터 이벤트/미국 반응/한국장 번역까지 한 번에 실행합니다.",
-    tone: "bg-[#1ed760] text-[#121212] hover:bg-[#3be477]",
+    description: "원문 수집부터 이벤트, 미국 반응, 한국장 번역까지 한 번에 실행합니다.",
+    tone: "bg-[#1ed760] text-[#121212] hover:bg-[#3be477]"
   },
   ingest: {
     path: "/jobs/ingest",
     label: "수집만 실행",
-    description: "공식 소스와 피드를 다시 읽어 원문 문서를 적재합니다.",
-    tone: "bg-[color:var(--bg-deep)] text-[color:var(--text)] hover:bg-[#2a2a2a]",
+    description: "공식 소스와 뉴스 피드를 다시 읽어 원문 문서를 적재합니다.",
+    tone: "bg-[color:var(--bg-deep)] text-[color:var(--text)] hover:bg-[#2a2a2a]"
   },
   analyze: {
     path: "/jobs/analyze",
     label: "분석만 실행",
-    description: "이미 수집된 문서를 이벤트/시장 반응/한국 테마로 변환합니다.",
-    tone: "bg-[color:var(--surface-white)] text-[color:var(--text)] hover:bg-[#313131]",
-  },
+    description: "이미 수집된 문서를 이벤트, 시장 반응, 한국 테마로 변환합니다.",
+    tone: "bg-[color:var(--surface-white)] text-[color:var(--text)] hover:bg-[#313131]"
+  }
 };
 
 async function triggerJob(kind: JobKind) {
   const response = await fetch(`${API_BASE_URL}${jobConfig[kind].path}`, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": "application/json"
     },
-    body: JSON.stringify({}),
+    body: JSON.stringify({})
   });
 
   if (!response.ok) {
@@ -68,7 +68,7 @@ async function triggerJob(kind: JobKind) {
 
 async function fetchRecentJobs() {
   const response = await fetch(`${API_BASE_URL}/jobs/recent`, {
-    cache: "no-store",
+    cache: "no-store"
   });
 
   if (!response.ok) {
@@ -110,7 +110,7 @@ export function JobControls({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState(
-    "워커가 실행 중이면 버튼으로 바로 수집/분석 파이프라인을 시작할 수 있습니다.",
+    "워커가 실행 중이면 버튼으로 바로 수집/분석 파이프라인을 시작할 수 있습니다."
   );
   const [jobs, setJobs] = useState<JobRunItem[]>([]);
   const [isPolling, setIsPolling] = useState(true);
@@ -125,9 +125,7 @@ export function JobControls({ compact = false }: { compact?: boolean }) {
         router.refresh();
       }
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "작업 상태를 불러오지 못했습니다.",
-      );
+      setMessage(error instanceof Error ? error.message : "작업 상태를 불러오지 못했습니다.");
     }
   };
 
@@ -150,7 +148,7 @@ export function JobControls({ compact = false }: { compact?: boolean }) {
       try {
         const result = await triggerJob(kind);
         setMessage(
-          `${jobConfig[kind].label} 요청을 큐에 넣었습니다. jobId: ${result.jobId ?? "-"} / 진행 상태는 아래 패널에서 자동 갱신됩니다.`,
+          `${jobConfig[kind].label} 요청이 접수됐습니다. jobId: ${result.jobId ?? "-"} / 아래 패널에서 자동 갱신됩니다.`
         );
         setIsPolling(true);
         await loadJobs();
@@ -161,7 +159,7 @@ export function JobControls({ compact = false }: { compact?: boolean }) {
         setMessage(
           error instanceof Error
             ? `${error.message}. API, Redis, 워커가 실행 중인지 확인해 주세요.`
-            : "작업 실행에 실패했습니다.",
+            : "작업 실행에 실패했습니다."
         );
       }
     });
@@ -211,7 +209,7 @@ export function JobControls({ compact = false }: { compact?: boolean }) {
         </div>
 
         <div className="mt-4 space-y-3">
-          {jobs.length ? (
+          {jobs.length > 0 ? (
             jobs.slice(0, 2).map((job) => (
               <div
                 key={job.id}

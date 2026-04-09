@@ -11,8 +11,8 @@ export default async function EventsPage() {
       <Card>
         <CardHeader
           eyebrow="Event Explorer"
-          title="원문에서 클러스터까지"
-          description="원문 수집 시각, 게시 시각, 중복 제거 키, 신뢰도, 시장 반응, 에이전트 코멘터리를 한 흐름으로 추적합니다."
+          title="원문에서 클러스터와 반응까지"
+          description="수집 시각, 이벤트 점수, 미국 시장 반응, 에이전트 코멘터리를 한 화면에서 추적합니다."
         />
         <div className="space-y-4">
           {data.clusters.map((cluster) => (
@@ -45,43 +45,61 @@ export default async function EventsPage() {
               <div className="mt-5 grid gap-4 lg:grid-cols-3">
                 <Card className="rounded-[18px] bg-[color:var(--surface-white)] p-4">
                   <p className="text-[14px] font-semibold">원문 출처</p>
-                  <ul className="mt-3 space-y-2 text-[13px] leading-6 text-[color:var(--text-muted)]">
-                    {cluster.sources.map((source) => (
-                      <li key={source.url}>
-                        <a
-                          href={source.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mistral-link font-medium text-white"
-                        >
-                          {source.name}
-                        </a>
-                        <span className="ml-2">수집 {source.fetchedAtLabel}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  {cluster.sources.length > 0 ? (
+                    <ul className="mt-3 space-y-2 text-[13px] leading-6 text-[color:var(--text-muted)]">
+                      {cluster.sources.map((source) => (
+                        <li key={source.url}>
+                          <a
+                            href={source.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mistral-link font-medium text-white"
+                          >
+                            {source.name}
+                          </a>
+                          <span className="ml-2">수집 {source.fetchedAtLabel}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-[13px] leading-6 text-[color:var(--text-muted)]">
+                      아직 연결된 원문 출처가 없습니다.
+                    </p>
+                  )}
                 </Card>
                 <Card className="rounded-[18px] bg-[color:var(--surface-white)] p-4">
-                  <p className="text-[14px] font-semibold">미국 반응</p>
-                  <ul className="mt-3 space-y-2 text-[13px] leading-6 text-[color:var(--text-muted)]">
-                    {cluster.reactions.map((reaction) => (
-                      <li key={reaction.label}>
-                        {reaction.label}: {formatPct(reaction.movePct)} / {reaction.window}
-                      </li>
-                    ))}
-                  </ul>
+                  <p className="text-[14px] font-semibold">미국 시장 반응</p>
+                  {cluster.reactions.length > 0 ? (
+                    <ul className="mt-3 space-y-2 text-[13px] leading-6 text-[color:var(--text-muted)]">
+                      {cluster.reactions.map((reaction) => (
+                        <li key={`${cluster.id}-${reaction.label}-${reaction.window}`}>
+                          {reaction.label}: {formatPct(reaction.movePct)} / {reaction.window}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-[13px] leading-6 text-[color:var(--text-muted)]">
+                      아직 시장 반응 데이터가 기록되지 않았습니다.
+                    </p>
+                  )}
                 </Card>
                 <Card className="rounded-[18px] bg-[color:var(--surface-white)] p-4">
                   <p className="text-[14px] font-semibold">에이전트 코멘터리</p>
-                  <ul className="mt-3 space-y-2 text-[13px] leading-6 text-[color:var(--text-muted)]">
-                    {cluster.agentNotes.map((note) => (
-                      <li key={`${cluster.id}-${note.role}`}>
-                        <span className="font-semibold text-[color:var(--text)]">{note.role}</span>
-                        {" · "}
-                        {note.note}
-                      </li>
-                    ))}
-                  </ul>
+                  {cluster.agentNotes.length > 0 ? (
+                    <ul className="mt-3 space-y-2 text-[13px] leading-6 text-[color:var(--text-muted)]">
+                      {cluster.agentNotes.map((note) => (
+                        <li key={`${cluster.id}-${note.role}`}>
+                          <span className="font-semibold text-[color:var(--text)]">{note.role}</span>
+                          {" : "}
+                          {note.note}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-[13px] leading-6 text-[color:var(--text-muted)]">
+                      아직 기록된 에이전트 코멘터리가 없습니다. 최신 분석을 한 번 더 실행해 주세요.
+                    </p>
+                  )}
                 </Card>
               </div>
             </div>

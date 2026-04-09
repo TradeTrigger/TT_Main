@@ -51,7 +51,10 @@ class AgentOrchestrator:
                 role=role,
                 model=model,
                 content={
-                    "thesis": f"{role} 로컬 대체 분석: API 키가 없어 결정론적 규칙 기반 결과를 반환합니다.",
+                    "thesis": (
+                        f"{role} 로컬 대체 분석: API 키가 없어 "
+                        "결정론적 규칙 기반 결과를 반환합니다."
+                    ),
                     "confidence": 0.45,
                     "evidence": evidence_pack,
                     "input_hash": input_hash,
@@ -72,9 +75,9 @@ class AgentOrchestrator:
                         {
                             "type": "input_text",
                             "text": (
-                                "당신은 개인용 크로스마켓 리서치 시스템의 전문 분석가다. "
-                                "증거가 부족하면 확신을 낮추고 불확실성을 명시한다. "
-                                "반드시 JSON 문자열만 반환한다."
+                                "당신은 개인용 크로스마켓 리서치 시스템의 전문 분석가입니다. "
+                                "증거가 부족하면 확신을 낮추고 불확실성을 명시하세요. "
+                                "반드시 JSON 객체만 반환하세요."
                             ),
                         }
                     ],
@@ -115,4 +118,3 @@ class AgentOrchestrator:
             cached_input_tokens=cached_tokens,
             cost_usd=0.0,
         )
-

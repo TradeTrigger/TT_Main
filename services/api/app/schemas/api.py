@@ -172,6 +172,29 @@ class WeeklyReplayThemeOutcome(BaseModel):
     stockResults: list[WeeklyReplayStockResult]
 
 
+class WeeklyReplayCalibrationDriver(BaseModel):
+    code: str
+    label: str
+    impactLabel: str
+    reason: str
+    evidence: str
+
+
+class WeeklyReplayCalibrationAction(BaseModel):
+    target: str
+    adjustment: str
+    rationale: str
+
+
+class WeeklyReplayCalibrationReview(BaseModel):
+    mismatchLabel: str
+    deviationScore: float
+    calibrationConfidence: float
+    summary: str
+    drivers: list[WeeklyReplayCalibrationDriver]
+    suggestedActions: list[WeeklyReplayCalibrationAction]
+
+
 class WeeklyReplayThemeItem(BaseModel):
     name: str
     confidence: float
@@ -208,6 +231,8 @@ class WeeklyReplayDay(BaseModel):
     predictedThemes: list[WeeklyReplayThemeItem]
     evidenceItems: list[WeeklyReplayEvidenceItem]
     summary: str
+    calibrationReview: WeeklyReplayCalibrationReview
+    tradeOptimization: WeeklyReplayTradeOptimization
 
 
 class WeeklyReplayAggregate(BaseModel):
@@ -216,10 +241,45 @@ class WeeklyReplayAggregate(BaseModel):
     avgLeaderCloseReturnPct: float
 
 
+class WeeklyReplayCalibrationSummary(BaseModel):
+    analysisMode: str
+    role: str
+    model: str
+    summary: str
+    daysWithMeaningfulMismatch: int
+    averageDeviationScore: float
+    topDriverLabels: list[str]
+    suggestedAdjustments: list[WeeklyReplayCalibrationAction]
+    watchouts: list[str]
+    confidence: float
+
+
+class WeeklyReplayTradeOptimization(BaseModel):
+    availabilityLabel: str
+    ticker: str
+    name: str
+    barInterval: str
+    entryAssumption: str
+    bestExitTimeLabel: str | None
+    bestExitReturnPct: float | None
+    closeReturnPct: float | None
+    extraReturnPct: float | None
+    chartSignal: str
+    executionNote: str
+
+
+class WeeklyReplayTradeTimingSummary(BaseModel):
+    summary: str
+    averageExtraReturnPct: float
+    topSignalLabels: list[str]
+
+
 class WeeklyReplayResponse(BaseModel):
     windowLabel: str
     promptVersion: str
     aggregate: WeeklyReplayAggregate
+    calibrationSummary: WeeklyReplayCalibrationSummary
+    tradeTimingSummary: WeeklyReplayTradeTimingSummary
     days: list[WeeklyReplayDay]
 
 

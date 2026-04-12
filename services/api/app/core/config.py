@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     model_skeptic_analyst: str = "gpt-5.4-mini"
     model_korea_translator: str = "gpt-5.4"
     model_final_judge: str = "gpt-5.4"
+    model_replay_calibrator: str = "gpt-5.4-mini"
 
     alpha_vantage_api_key: str | None = None
     polygon_api_key: str | None = None
@@ -44,4 +45,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-

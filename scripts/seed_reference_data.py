@@ -74,6 +74,7 @@ MODEL_ROUTES = [
     ("skeptic_analyst", "gpt-5.4-mini"),
     ("korea_translator", "gpt-5.4"),
     ("final_judge", "gpt-5.4"),
+    ("replay_calibrator", "gpt-5.4-mini"),
 ]
 
 THEME_MAPS = [

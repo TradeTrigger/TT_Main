@@ -32,6 +32,14 @@ from app.services.events.scoring import (
 )
 from app.services.korea.translation_engine import KoreaTranslationEngine, RankedTheme, merge_ranked_themes
 from app.services.market.reaction_engine import YahooMarketReactionEngine, _numeric_series
+from app.services.replay.calibration import (
+    build_day_calibration_review,
+    build_weekly_calibration_summary,
+    normalize_calibration_agent_payload,
+)
+from app.services.replay.trade_timing import analyze_trade_optimization, summarize_trade_optimizations
+from app.services.agents.openai_client import AgentOrchestrator
+from app.core.config import get_settings
 
 SEOUL = ZoneInfo("Asia/Seoul")
 HTTP_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
@@ -106,10 +114,13 @@ def sort_day_items_latest_first(day_items: list[dict[str, object]]) -> list[dict
 
 class WeeklyReplayService:
     def __init__(self) -> None:
+        self.settings = get_settings()
         self.reaction_engine = YahooMarketReactionEngine()
         self.translation_engine = KoreaTranslationEngine()
+        self.agent_orchestrator = AgentOrchestrator(self.settings)
         self._price_cache: dict[str, pd.DataFrame] = {}
         self._price_cache_bounds: dict[str, tuple[date, date]] = {}
+        self._intraday_cache: dict[tuple[str, date], pd.DataFrame] = {}
 
     async def build(self, session: AsyncSession, days: int = 7) -> dict[str, object]:
         cache_key = await self._cache_key(session, days)
@@ -128,6 +139,23 @@ class WeeklyReplayService:
                 "windowLabel": "최근 0거래일",
                 "promptVersion": prompt_version,
                 "aggregate": {"daysAnalyzed": 0, "positiveHitDays": 0, "avgLeaderCloseReturnPct": 0.0},
+                "calibrationSummary": {
+                    "analysisMode": "deterministic",
+                    "role": "replay_calibrator",
+                    "model": self.agent_orchestrator.router.model_for("replay_calibrator"),
+                    "summary": "분석할 거래일이 없어 보정 요약을 만들지 않았습니다.",
+                    "daysWithMeaningfulMismatch": 0,
+                    "averageDeviationScore": 0.0,
+                    "topDriverLabels": [],
+                    "suggestedAdjustments": [],
+                    "watchouts": [],
+                    "confidence": 0.0,
+                },
+                "tradeTimingSummary": {
+                    "summary": "분석할 거래일이 없어 매도 타이밍 요약을 만들지 않았습니다.",
+                    "averageExtraReturnPct": 0.0,
+                    "topSignalLabels": [],
+                },
                 "days": [],
             }
             _WEEKLY_REPLAY_CACHE[cache_key] = (now, result)
@@ -208,14 +236,132 @@ class WeeklyReplayService:
             )
 
         ordered_day_items = sort_day_items_latest_first(day_items)
+        for day_item in ordered_day_items:
+            day_item["calibrationReview"] = build_day_calibration_review(day_item)
+        await self._attach_trade_optimizations(ordered_day_items, security_map)
+
+        calibration_summary = await self._build_calibration_summary(
+            prompt_version=prompt_version,
+            day_items=ordered_day_items,
+        )
+        trade_timing_summary = summarize_trade_optimizations(ordered_day_items)
         result = {
             "windowLabel": f"최근 {len(day_items)}거래일",
             "promptVersion": prompt_version,
             "aggregate": self._aggregate(ordered_day_items),
+            "calibrationSummary": calibration_summary,
+            "tradeTimingSummary": trade_timing_summary,
             "days": ordered_day_items,
         }
         _WEEKLY_REPLAY_CACHE[cache_key] = (now, result)
         return result
+
+    async def _build_calibration_summary(
+        self,
+        prompt_version: str,
+        day_items: list[dict[str, object]],
+    ) -> dict[str, object]:
+        role = "replay_calibrator"
+        model = self.agent_orchestrator.router.model_for(role)
+        evidence_pack = {
+            "prompt_version": prompt_version,
+            "days": [
+                {
+                    "market_date": item["marketDateLabel"],
+                    "summary": item["summary"],
+                    "market_context": item["marketContext"],
+                    "top_theme": item["predictedThemes"][0]["name"] if item["predictedThemes"] else None,
+                    "calibration_review": item["calibrationReview"],
+                }
+                for item in day_items
+            ],
+            "aggregate": self._aggregate(day_items),
+        }
+
+        model_payload: dict[str, object] | None = None
+        if self.settings.openai_api_key:
+            result = await self.agent_orchestrator.run_role(
+                role=role,
+                evidence_pack=evidence_pack,
+                background=False,
+            )
+            model_payload = normalize_calibration_agent_payload(result.content)
+
+        return build_weekly_calibration_summary(
+            day_items=day_items,
+            role=role,
+            model=model,
+            model_payload=model_payload,
+        )
+
+    async def _attach_trade_optimizations(
+        self,
+        day_items: list[dict[str, object]],
+        security_map: dict[str, str],
+    ) -> None:
+        targets: list[tuple[dict[str, object], str, str, str, date]] = []
+        for day_item in day_items:
+            market_date = datetime.strptime(str(day_item["marketDateLabel"]), "%Y-%m-%d").date()
+            top_theme = day_item["predictedThemes"][0] if day_item["predictedThemes"] else None
+            if not top_theme:
+                day_item["tradeOptimization"] = {
+                    "availabilityLabel": "unavailable",
+                    "ticker": "-",
+                    "name": "데이터 없음",
+                    "barInterval": "5m",
+                    "entryAssumption": "시가 진입 가정",
+                    "bestExitTimeLabel": None,
+                    "bestExitReturnPct": None,
+                    "closeReturnPct": None,
+                    "extraReturnPct": None,
+                    "chartSignal": "테마 부재",
+                    "executionNote": "상위 예측 테마가 없어 매도 최적화 분석을 생략했습니다.",
+                }
+                continue
+
+            leader_results = [
+                stock for stock in top_theme["actualOutcome"]["stockResults"] if stock["tier"] == "leader"
+            ]
+            selected = max(
+                leader_results or top_theme["actualOutcome"]["stockResults"],
+                key=lambda stock: stock["closeReturnPct"],
+                default=None,
+            )
+            if selected is None:
+                day_item["tradeOptimization"] = {
+                    "availabilityLabel": "unavailable",
+                    "ticker": "-",
+                    "name": "데이터 없음",
+                    "barInterval": "5m",
+                    "entryAssumption": "시가 진입 가정",
+                    "bestExitTimeLabel": None,
+                    "bestExitReturnPct": None,
+                    "closeReturnPct": None,
+                    "extraReturnPct": None,
+                    "chartSignal": "데이터 부족",
+                    "executionNote": "장중 가격 데이터가 없어 최적 매도 시점을 계산하지 못했습니다.",
+                }
+                continue
+
+            market = security_map.get(selected["ticker"], "KOSPI")
+            symbol = f"{selected['ticker']}.KS" if market == "KOSPI" else f"{selected['ticker']}.KQ"
+            targets.append((day_item, symbol, selected["ticker"], selected["name"], market_date))
+
+        await asyncio.gather(
+            *[
+                asyncio.to_thread(self._intraday_for_symbol_day, symbol, market_date)
+                for _day_item, symbol, _ticker, _name, market_date in targets
+            ]
+        )
+
+        for day_item, symbol, ticker, name, market_date in targets:
+            intraday = self._intraday_for_symbol_day(symbol, market_date)
+            day_item["tradeOptimization"] = analyze_trade_optimization(
+                market_date_label=str(day_item["marketDateLabel"]),
+                ticker=ticker,
+                name=name,
+                intraday=intraday,
+            )
 
     async def _prefetch_histories(self, symbols: set[str], start: date, end: date) -> None:
         await asyncio.gather(
@@ -605,6 +751,35 @@ class WeeklyReplayService:
         self._price_cache[symbol] = frame
         self._price_cache_bounds[symbol] = (fetch_start, fetch_end)
         return frame[(frame.index >= start) & (frame.index < end)]
+
+    def _intraday_for_symbol_day(self, symbol: str, market_date: date) -> pd.DataFrame:
+        cache_key = (symbol, market_date)
+        cached = self._intraday_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        ticker = yf.Ticker(symbol)
+        frame = ticker.history(
+            interval="5m",
+            start=market_date.isoformat(),
+            end=(market_date + timedelta(days=1)).isoformat(),
+            auto_adjust=False,
+            actions=False,
+            prepost=False,
+        )
+        if frame.empty:
+            self._intraday_cache[cache_key] = frame
+            return frame
+
+        frame = frame.copy()
+        frame.columns = [str(column) for column in frame.columns]
+        if getattr(frame.index, "tz", None) is None:
+            frame.index = pd.to_datetime(frame.index).tz_localize("Asia/Seoul")
+        else:
+            frame.index = pd.to_datetime(frame.index).tz_convert("Asia/Seoul")
+        frame = frame[frame.index.date == market_date]
+        self._intraday_cache[cache_key] = frame
+        return frame
 
     def _evidence_pack_hash(self, evidence_items: list[dict[str, object]]) -> str:
         encoded = json.dumps(evidence_items, ensure_ascii=False, sort_keys=True).encode("utf-8")

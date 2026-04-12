@@ -153,6 +153,29 @@ export const WeeklyReplayPayloadSchema = z.object({
     positiveHitDays: z.number(),
     avgLeaderCloseReturnPct: z.number()
   }),
+  calibrationSummary: z.object({
+    analysisMode: z.string(),
+    role: z.string(),
+    model: z.string(),
+    summary: z.string(),
+    daysWithMeaningfulMismatch: z.number(),
+    averageDeviationScore: z.number(),
+    topDriverLabels: z.array(z.string()),
+    suggestedAdjustments: z.array(
+      z.object({
+        target: z.string(),
+        adjustment: z.string(),
+        rationale: z.string()
+      })
+    ),
+    watchouts: z.array(z.string()),
+    confidence: z.number()
+  }),
+  tradeTimingSummary: z.object({
+    summary: z.string(),
+    averageExtraReturnPct: z.number(),
+    topSignalLabels: z.array(z.string())
+  }),
   days: z.array(
     z.object({
       marketDateLabel: z.string(),
@@ -212,7 +235,42 @@ export const WeeklyReplayPayloadSchema = z.object({
           url: z.string()
         })
       ),
-      summary: z.string()
+      summary: z.string(),
+      calibrationReview: z.object({
+        mismatchLabel: z.string(),
+        deviationScore: z.number(),
+        calibrationConfidence: z.number(),
+        summary: z.string(),
+        drivers: z.array(
+          z.object({
+            code: z.string(),
+            label: z.string(),
+            impactLabel: z.string(),
+            reason: z.string(),
+            evidence: z.string()
+          })
+        ),
+        suggestedActions: z.array(
+          z.object({
+            target: z.string(),
+            adjustment: z.string(),
+            rationale: z.string()
+          })
+        )
+      }),
+      tradeOptimization: z.object({
+        availabilityLabel: z.string(),
+        ticker: z.string(),
+        name: z.string(),
+        barInterval: z.string(),
+        entryAssumption: z.string(),
+        bestExitTimeLabel: z.string().nullable(),
+        bestExitReturnPct: z.number().nullable(),
+        closeReturnPct: z.number().nullable(),
+        extraReturnPct: z.number().nullable(),
+        chartSignal: z.string(),
+        executionNote: z.string()
+      })
     })
   )
 });

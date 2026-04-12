@@ -46,6 +46,7 @@ ROLE_LABELS = {
     "skeptic_analyst": "리스크 분석가",
     "korea_translator": "한국장 번역 분석가",
     "final_judge": "최종 판단자",
+    "replay_calibrator": "리플레이 보정 분석가",
 }
 
 ROLE_ORDER = {
@@ -55,6 +56,7 @@ ROLE_ORDER = {
     "skeptic_analyst": 3,
     "korea_translator": 4,
     "final_judge": 5,
+    "replay_calibrator": 6,
 }
 
 
